@@ -219,7 +219,7 @@ Every command takes `--state-dir` to choose the state folder.
 ```text
  agents ──fact set/retire──▶ schema.validate ──▶ store.append ──▶ events.jsonl  (append-only, flock)
                        evidence, plans,     ownership,          │
-                       exact dates          <40-row cap         ├──▶ facts.md  (generated; fact init, fact set, and fact retire chmod it 0444)
+                       exact dates     ordinary <40-row cap     ├──▶ facts.md  (generated; fact init, fact set, and fact retire chmod it 0444)
                                                                  │
  agents ◀─fact render── render.render(as_of) ◀───────────────────┘
           (paste verbatim)

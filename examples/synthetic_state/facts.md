@@ -3,7 +3,7 @@
 
 # Facts
 
-Current rows: 6 (cap 39)
+Ordinary rows: 6 (cap 39) · Apps rows: 0 (no cap)
 
 | key | type | status | event_date | due_date | commit_sha | value | actor |
 |---|---|---|---|---|---|---|---|
