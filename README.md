@@ -66,7 +66,7 @@ Agents write facts. The log is the source of truth. The checker decides what shi
 1. **Read.** Before citing any date, count or status, an agent runs `fact get <key>`.
 2. **Record.** After something happens, the agent runs `fact set` with proof: a message ID, a file path, a URL, a commit ID, or quoted words. Plans like "will send" are refused.
 3. **Own.** The first agent to write a key owns it. Another agent cannot overwrite it.
-4. **Retire.** The owner runs `fact retire` when a key should leave current state. The event is appended; earlier events stay. A later `fact set` by the owner may restore the key, subject to the 39-row cap.
+4. **Retire.** The owner runs `fact retire` when a key should leave current state. The event is appended; earlier events stay. A later `fact set` by the owner may restore the key, subject to the 39-row cap. Keys that start with `apps.` do not count toward that cap.
 5. **Render.** `fact render` prints a table of the current facts, with exact dates and day counts worked out by the tool, not typed by a model.
 6. **Verify.** The agent pastes that table into its draft report. `fact verify` compares the whole draft with the record. Exit 0 means send. Exit 1 means fix every FAIL line first. A report that names a retired key fails closed.
 
@@ -229,7 +229,7 @@ Every command takes `--state-dir` to choose the state folder.
 | Module | Job |
 |---|---|
 | `agent_team_state/schema.py` | Event types, required fields, concrete-evidence rules, plan-vs-outcome rejection, strict dates. |
-| `agent_team_state/store.py` | Append-only `events.jsonl`, `fcntl.flock` on `.state.lock`, first writer owns a key, retire appends a `fact_retired` event, atomic read-only `facts.md` capped at 39 rows. |
+| `agent_team_state/store.py` | Append-only `events.jsonl`, `fcntl.flock` on `.state.lock`, first writer owns a key, retire appends a `fact_retired` event, atomic read-only `facts.md`. Non-apps live rows are capped at 39; `apps.*` keys are exempt. |
 | `agent_team_state/render.py` | Deterministic Markdown table with exact dates and integer day counts inside canonical markers. Retired keys are left out of the current view. |
 | `agent_team_state/verify.py` | Fails closed on a missing or edited block, missing entries, retired keys, approximate dates, and prose that disagrees on a date, day count, status, or commit ID. |
 | `agent_team_state/cli.py` | `fact init \| get \| set \| retire \| list \| render \| verify`. |
@@ -248,7 +248,7 @@ Every command takes `--state-dir` to choose the state folder.
 - **Zero dependencies.** Standard library only, so it runs anywhere with Python 3.10+ and nothing to install or audit.
 - **Append-only.** History is never rewritten; the current value is the latest live event per key. `fact retire` appends a retire event and drops the key from the current view.
 - **Single writer per key.** Ownership conflicts fail loudly instead of racing. Only the owner can retire a key.
-- **Small surface.** `facts.md` stays under 40 rows so it fits in an agent's context. Retire a key before adding another at the cap.
+- **Small surface.** Non-apps live rows stay under 40 so the main fact set fits in an agent's context. Retire a non-apps key before adding another at the cap. Keys that start with `apps.` do not count toward the cap, so weekly application evidence can stay live.
 - **Fail closed.** The verifier would rather block a correct report than pass a wrong one.
 
 The test suite proves `fact verify` fails on anonymized versions of all five mistakes above and passes on exact rendered reports. It also covers evidence rules, plan rejection, `flock`, ownership, retire, the read-only `facts.md` cap, and the CLI end to end. All example data is synthetic.

@@ -16,6 +16,7 @@ Guide for agents that read or write team state with `fact`, and for agents contr
    `fact retire KEY --actor YOU --event-date YYYY-MM-DD --evidence msg-123`.
    The log stays append-only. Retired keys leave `facts.md`, `fact list`, and `fact render`.
    A later `fact set` by the owner may restore the key, subject to the row cap.
+   Keys that start with `apps.` do not count toward the 39-row cap.
    `fact verify` fails closed if a report names a retired key.
 
 ## Contributing

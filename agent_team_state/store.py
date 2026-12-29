@@ -9,8 +9,18 @@ from datetime import datetime, timezone
 from .render import current, render_facts_md
 from .schema import ValidationError, validate
 
-MAX_ROWS = 39  # facts.md stays under 40 current rows
+MAX_ROWS = 39  # non-apps live rows stay under 40; apps.* keys are exempt
+APP_KEY_PREFIX = "apps."
 DEFAULT_STATE_DIR = "/workspace/team/state"
+
+
+def counts_toward_cap(key):
+    """Job-application keys stay live for weekly UI counts and skip the row cap."""
+    return not key.startswith(APP_KEY_PREFIX)
+
+
+def capped_row_count(cur):
+    return sum(1 for key in cur if counts_toward_cap(key))
 
 
 class OwnershipError(ValueError):
@@ -100,7 +110,8 @@ class Store:
         owner = next((e["actor"] for e in events if e["key"] == ev["key"]), None)
         if owner and owner != ev["actor"]:
             raise OwnershipError(f"key {ev['key']!r} is owned by {owner!r}; {ev['actor']!r} cannot write it")
-        if ev["type"] != "fact_retired" and ev["key"] not in cur and len(cur) >= MAX_ROWS:
+        if (ev["type"] != "fact_retired" and ev["key"] not in cur
+                and counts_toward_cap(ev["key"]) and capped_row_count(cur) >= MAX_ROWS):
             raise CapacityError(f"facts.md is capped below 40 rows ({MAX_ROWS} keys); retire a key first")
         with open(self.events_path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(ev, sort_keys=True) + "\n")

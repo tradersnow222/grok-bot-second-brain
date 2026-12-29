@@ -188,6 +188,93 @@ class StoreTests(TempStateCase):
             self.store.append(key="note.k00", type="fact_set", actor="b", status="recorded",
                               event_date="2026-12-12", value="stolen", evidence="msg-7")
 
+    def test_apps_keys_skip_the_row_cap_and_stay_listed(self):
+        ordinary = (
+            ("note.alpha", "alpha note"),
+            ("note.bravo", "bravo note"),
+            ("note.cedar", "cedar note"),
+        )
+        for key, value in ordinary:
+            self.store.append(key=key, type="fact_set", actor="ops-agent", status="recorded",
+                              event_date="2026-12-20", value=value, evidence="msg-2001")
+        with open(self.store.events_path, "rb") as fh:
+            before = fh.read()
+
+        days = (
+            ("dec21", "2026-12-21"), ("dec22", "2026-12-22"), ("dec23", "2026-12-23"),
+            ("dec24", "2026-12-24"), ("dec25", "2026-12-25"), ("dec26", "2026-12-26"),
+            ("dec27", "2026-12-27"), ("dec28", "2026-12-28"),
+        )
+        names = ("acme", "bravo", "cedar", "delta", "echo", "flint", "grove", "harbor", "iris", "jade")
+        app_keys = []
+        for mon_dd, event_date in days:
+            for name in names:
+                key = f"apps.{mon_dd}.{name}"
+                app_keys.append(key)
+                self.store.append(
+                    key=key, type="application_submitted", actor="jobs-agent", status="submitted",
+                    event_date=event_date, target=f"{name} opening", evidence=f"msg-{mon_dd}-{name}",
+                )
+        self.assertEqual(len(app_keys), 80)
+
+        with open(self.store.events_path, "rb") as fh:
+            after_apps = fh.read()
+        self.assertTrue(after_apps.startswith(before), "events.jsonl must keep prior bytes unchanged")
+        self.assertGreater(len(after_apps), len(before))
+        self.assertEqual(after_apps[:len(before)], before)
+
+        current = self.store.current()
+        for key in app_keys:
+            self.assertIn(key, current)
+            self.assertEqual(current[key]["status"], "submitted")
+            self.assertEqual(current[key]["type"], "application_submitted")
+        with open(self.store.facts_path) as fh:
+            facts_text = fh.read()
+        for key in app_keys:
+            self.assertIn(f"| {key} |", facts_text)
+
+        live_ordinary = [key for key in current if not key.startswith("apps.")]
+        for i in range(MAX_ROWS - len(live_ordinary)):
+            self.store.append(key=f"note.k{i:02d}", type="fact_set", actor="ops-agent", status="recorded",
+                              event_date="2026-12-28", value=str(i), evidence="msg-2002")
+        with self.assertRaises(CapacityError):
+            self.store.append(key="note.overflow", type="fact_set", actor="ops-agent", status="recorded",
+                              event_date="2026-12-28", value="overflow", evidence="msg-2003")
+        extra = self.store.append(
+            key="apps.dec29.kite", type="application_submitted", actor="jobs-agent", status="submitted",
+            event_date="2026-12-29", target="kite opening", evidence="msg-dec29-kite",
+        )
+        self.assertEqual(extra["key"], "apps.dec29.kite")
+        app_keys.append("apps.dec29.kite")
+
+        with open(self.store.events_path, "rb") as fh:
+            after_cap = fh.read()
+        self.assertTrue(after_cap.startswith(after_apps), "events.jsonl must keep prior bytes unchanged")
+        self.assertEqual(after_cap[:len(after_apps)], after_apps)
+
+        env = dict(os.environ, AGENT_TEAM_STATE_DIR=self.store.dir)
+        sample = "apps.dec28.acme"
+        got = subprocess.run([sys.executable, FACT, "get", sample], capture_output=True, text=True, env=env)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("status: submitted", got.stdout)
+        listed = subprocess.run([sys.executable, FACT, "list"], capture_output=True, text=True, env=env)
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        for key in app_keys:
+            self.assertIn(f"| {key} |", listed.stdout)
+        rendered = subprocess.run(
+            [sys.executable, FACT, "render", "--as-of", "2026-12-29"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        for key in app_keys:
+            self.assertIn(f"| {key} |", rendered.stdout)
+        verified = subprocess.run(
+            [sys.executable, FACT, "verify", "--as-of", "2026-12-29"],
+            input=rendered.stdout, capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+        self.assertIn("PASS", verified.stdout)
+
     def test_writer_waits_for_flock(self):
         done = threading.Event()
 
