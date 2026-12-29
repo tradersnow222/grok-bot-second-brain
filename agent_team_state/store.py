@@ -112,7 +112,9 @@ class Store:
             raise OwnershipError(f"key {ev['key']!r} is owned by {owner!r}; {ev['actor']!r} cannot write it")
         if (ev["type"] != "fact_retired" and ev["key"] not in cur
                 and counts_toward_cap(ev["key"]) and capped_row_count(cur) >= MAX_ROWS):
-            raise CapacityError(f"facts.md is capped below 40 rows ({MAX_ROWS} keys); retire a key first")
+            raise CapacityError(
+                f"the {MAX_ROWS}-row cap covers ordinary (non-apps.) rows only; retire an ordinary key first"
+            )
         with open(self.events_path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(ev, sort_keys=True) + "\n")
             fh.flush()

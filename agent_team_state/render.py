@@ -59,4 +59,7 @@ def render(cur, as_of):
 
 
 def render_facts_md(cur, max_rows):
-    return f"{FACTS_HEADER}\n# Facts\n\nCurrent rows: {len(cur)} (cap {max_rows})\n\n{table(cur)}\n"
+    apps = sum(1 for key in cur if key.startswith("apps."))
+    ordinary = len(cur) - apps
+    header = f"Ordinary rows: {ordinary} (cap {max_rows}) · Apps rows: {apps} (no cap)"
+    return f"{FACTS_HEADER}\n# Facts\n\n{header}\n\n{table(cur)}\n"

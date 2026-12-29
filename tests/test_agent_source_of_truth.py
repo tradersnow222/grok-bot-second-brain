@@ -143,7 +143,7 @@ class StoreTests(TempStateCase):
         with open(self.store.facts_path) as fh:
             text = fh.read()
         self.assertNotIn("form.vendor-signup", text)
-        self.assertIn("Current rows: 4 (cap 39)", text)
+        self.assertIn("Ordinary rows: 4 (cap 39) · Apps rows: 0 (no cap)", text)
 
     def test_only_owner_can_retire_a_key(self):
         seed(self.store)
@@ -230,6 +230,7 @@ class StoreTests(TempStateCase):
             self.assertEqual(current[key]["type"], "application_submitted")
         with open(self.store.facts_path) as fh:
             facts_text = fh.read()
+        self.assertIn("Ordinary rows: 3 (cap 39) · Apps rows: 80 (no cap)", facts_text)
         for key in app_keys:
             self.assertIn(f"| {key} |", facts_text)
 
